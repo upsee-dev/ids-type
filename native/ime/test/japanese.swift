@@ -22,6 +22,11 @@ import Foundation
         precondition(lexicon.page(offset:0,limit:1)[0].cursorBack == 1, "() centers")
         precondition(lexicon.page(offset:22,limit:1)[0].text == "〟" && lexicon.page(offset:22,limit:1)[0].cursorBack == 0, "single 〟 does not move")
         precondition(lexicon.page(offset:lexicon.count-1,limit:1)[0].cursorBack == 0, "typed （ stays put")
+        // core/data/part-edits.ts の groupParts と同じ結果（scripts/test-parts.mts と同じ例）
+        let edits = ["+3\t龍", "-3\t艹", "+3\t扌", "-3\t龍", "+1\t𠀋", "+3\t鬱", "+3\t龍", "+3\t龍鳳"]
+        precondition(PartEdits.apply(group: "3", defaults: ["艹", "扌", "廾"], edits: edits) == ["扌", "廾", "龍", "鬱"])
+        precondition(PartEdits.apply(group: "1", defaults: ["一"], edits: edits) == ["一", "𠀋"])
+        precondition(PartEdits.apply(group: "2", defaults: ["匚"], edits: edits) == ["匚"])
         precondition(JapaneseLexicon.order(["place","bad","place"]).count == JapaneseLexicon.ids.count)
         precondition(JapaneseLexicon.languages([]).isEmpty)
         precondition(JapaneseLexicon.languages(["unknown", "ko", "ko"]) == ["ko"])

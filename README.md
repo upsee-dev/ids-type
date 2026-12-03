@@ -823,6 +823,38 @@ Identifiers → App Groups で作り、`com.upsee.idskanjitype` と
 `com.upsee.idskanjitype.keyboard` の両方の App ID で App Groups を有効化する。
 これが無いと iOS のビルドが署名で落ちる。
 
+### 部品パレットを自分用に編集する（アプリ・システムキーボード）
+
+部分タブの画数チップ（1画〜13+画、zi.tools「難輸入部件」541件）は、人ごとに**足したり消したり**できる。
+何度も使う部品は人によって違うので、固定の一覧のままだと探す手間が減らない。
+
+- アプリの部分タブで画数を選び「編集」。部品をタップすると消え、欄に打った・貼った字を「追加」で足す。
+  「既定に戻す」でその画数だけ元の一覧に戻る
+- 字の詳細の ▦ ボタンで、その字を**総画数の欄**に足す／外す（13画以上は「13+」）
+- **既定の一覧は書き換えず差分だけを持つ**（`core/data/part-edits.ts`）。共有領域のキー
+  `katachi.partEdits.v1` に `"+3\t龍"`（3画に足す）・`"-1\t◟"`（1画の既定を出さない）の
+  文字列配列で置く。既定の一覧が版で増えても、消した部品は消えたまま・新しい部品は出る
+- システムキーボードは読むだけ。Android は `PartEdits.kt`、iOS は `PartEdits.swift` が同じ規則で並べ、
+  `ime/test/japanese.{kt,swift}` が TypeScript と同じ例で結果を照らし合わせる
+
+### 字を作る（Unicode に無い字の字形を描く・アプリのみ）
+
+検索欄の中身が**組み終わった記述列**（⿰亻哥・⿱宀⿰日月 など。`core/ids/composable.ts`）になると、
+件数の行に「字を作る」が出る。押すと、その組み合わせの字形を描いて見せる。Unicode に無い組み合わせでも描ける。
+
+- 描くのは [han-compose](https://github.com/mkpoli/han-compose)（mkpoli、MIT。[IDS工房](https://ids.mkpo.li/) と同じ合成エンジン）。
+  フォントがすでに描いている字から部品を切り出し、フォントの設計者が似た部品を置く位置へ並べ、線の太さを揃える
+- エンジンは `Intl.Segmenter`・`structuredClone`・`DecompressionStream` などブラウザの API を使い Hermes では動かないので、
+  **見えない WebView** の中で動かす（`src/composer/Composer.tsx`）。エンジンは `npm run build:composer` が決めたコミットを
+  取ってきて1枚の HTML（`src/composer/composerHtml.ts`、約3.4MB）に束ねる
+- 部品の輪郭とレイアウト（export）はゴシック体だけで約146MB・6.8万ファイルあり同梱できない（Android の AAB は既に約129MB、上限200MB）。
+  そこで**作者が公開している export を、字を作るときにだけ必要な分読み込む**（最初の1字で約4MB、以後は数十KBずつ）。
+  通信するのはこのときだけで、送るのは部品から決まるファイル名だけ。キーボードは通信しない
+- ゴシック体（Noto Sans CJK JP ほか、OFL）と明朝体（Noto Serif CJK JP ほか、OFL）。描いた字は
+  **PNG でコピー・共有**、記述列は文字としてコピーできる（文字コードが無いので文字としては打てない）
+- 部品の切り出しに KanjiVG を使った字形は CC BY-SA 3.0。その場合は画面に明記する。出典の全文は設定の
+  「『字を作る』の字形データの出典とライセンス」（`assets/composer-license.json`）
+
 ### 広告と有料版（土台のみ）
 
 `src/purchases.ts` に権利まわりを集約してあり、アプリ側は `shouldShowAds()` しか
@@ -959,6 +991,7 @@ Android の前景・モノクロだけ背景を抜いている。ロゴ中央の
 - 国字（和製漢字）の読み: [『和製漢字の辞典2014』](https://ksbookshelf.com/nozomu-oohara/WaseikanjiJiten/)（大原望）。1,632字ぶん。**著作権表示はあるが再配布条件の明示が無い**ので、`data-src/` には置くが**配布物への同梱は権利者への確認が要る**（同梱しないビルドは `data-src/readings/waseikanji.html` を消せばよい。その字の読みが無くなるだけでビルドは通る）
 - 字形表示: [Plangothic](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project)（SIL OFL 1.1）
 - Unicode に無い部品の字形: [BabelStone Han PUA](https://babelstone.co.uk/Fonts/PUA.html)（Andrew West、Arphic Public License）。分解に出てくる部品121個ぶんだけ切り出して同梱（`ARPHIC-PUBLIC-LICENSE.txt` を添付）
+- 「字を作る」の字形: [han-compose](https://github.com/mkpoli/han-compose)（mkpoli、MIT）と作者が公開する export。輪郭は Noto Sans/Serif CJK JP・Plangothic・WenJin Mincho（SIL OFL 1.1）、Jigmo（CC0 1.0）。部品の切り出しに KanjiVG（CC BY-SA 3.0）を使った字形は CC BY-SA 3.0
 - 手書き検索の筆順パターン: [KanjiVG](https://github.com/KanjiVG/kanjivg)（Ulrich Apel、CC BY-SA 3.0）。SVGのまま同梱せず、ストローク特徴に圧縮して使う（`build:handwriting`）
 - 互換漢字（U+F900〜/U+2F800〜）の分解は、正規等価な統合漢字の IDS を NFC 経由で借りている（元データ側に無いため）
 - `𫠞`（U+2B81E・Unicode 18.0）の分解 ⿰日欠 と画数8だけ、どの表にもまだ無いので `web/scripts/build-data/supplement.mts` に手で書いている（GPLv2 の2つの表から取ったものではないので、`IDS_SOURCE=babelstone` のビルドにも入る）

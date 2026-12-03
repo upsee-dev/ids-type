@@ -9,15 +9,18 @@
     "expo": "~57.0.12",
     "expo-camera": "~57.0.4",
     "expo-clipboard": "~57.0.1",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.1",
     "expo-haptics": "^57.0.1",
+    "expo-sharing": "~57.0.27",
     "expo-splash-screen": "~57.0.6",
     "expo-status-bar": "~57.0.1",
     "expo-updates": "~57.0.13",
     "react": "19.2.3",
     "react-native": "0.86.2",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-svg": "15.15.4"
+    "react-native-svg": "15.15.4",
+    "react-native-webview": "13.16.1"
   },
   "devDependencies": {
     "@bacons/apple-targets": "5.0.0",
@@ -31,14 +34,15 @@
     "web": "expo start --web",
     "sync-core": "node scripts/sync-core.mjs",
     "typecheck": "npm run sync-core && tsc --noEmit",
-    "test:input": "node --experimental-strip-types --test scripts/test-input.mts",
+    "test:input": "node --experimental-strip-types --test scripts/test-input.mts scripts/test-parts.mts",
     "build:irg": "node --experimental-strip-types scripts/build-irg.mts",
     "test:irg": "node --experimental-strip-types --test scripts/test-irg.mts",
     "build:android": "bash scripts/build-android.sh",
     "build:japanese": "python3 ../scripts/build-japanese.py",
     "test:nature": "python3 ../scripts/test_nature_categories.py",
     "test:jmdict": "python3 ../scripts/test_jmdict_words.py",
-    "test:japanese": "npm run test:nature && npm run test:jmdict && node --experimental-strip-types --test scripts/test-japanese.mts scripts/test-reading-priority.mts"
+    "test:japanese": "npm run test:nature && npm run test:jmdict && node --experimental-strip-types --test scripts/test-japanese.mts scripts/test-reading-priority.mts",
+    "build:composer": "node scripts/build-composer.mjs"
   },
   "private": true
 }

@@ -1029,7 +1029,8 @@ class KeyboardView(context: Context, private val host: Host) :
             }
             return
         }
-        val parts = Ids.tokens(Palettes.DIFFICULT.firstOrNull { it.strokes == strokeGroup }?.parts ?: "")
+        // アプリで足した・消した部品を反映する（人ごとの編集。core/data/part-edits.ts と同じ規則）
+        val parts = PartEdits.apply(strokeGroup, Ids.tokens(Palettes.DIFFICULT.firstOrNull { it.strokes == strokeGroup }?.parts ?: ""), host.store.partEdits())
         grid(parts.size, 8) { i -> keyButton(parts[i], 20f) { host.insert(parts[i]) } }
     }
 

@@ -1009,8 +1009,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             }, cols: 8, into: grid)
             return
         }
-        let parts: [String] =
-            Palettes.difficult.first { $0.strokes == strokeGroup }?.parts.map(String.init) ?? []
+        // アプリで足した・消した部品を反映する（人ごとの編集。core/data/part-edits.ts と同じ規則）
+        let parts = PartEdits.apply(group: strokeGroup,
+            defaults: Palettes.difficult.first { $0.strokes == strokeGroup }?.parts.unicodeScalars.map { String($0) } ?? [],
+            edits: store.partEdits)
         rows(parts.map { p in key(p, size: 20) { [weak self] in self?.insert(p) } },
              cols: 8, into: grid)
     }

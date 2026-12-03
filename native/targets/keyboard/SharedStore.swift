@@ -103,6 +103,8 @@ struct SharedStore {
 
     var history: [String] { read(Self.historyKey) }
     var favorites: [String] { read(Self.favoritesKey) }
+    /// 部品パレットの編集分（PartEdits.swift）。アプリの部分タブが書き、ここは読むだけ
+    var partEdits: [String] { read(PartEdits.key) }
 
     /// 使った字を履歴の先頭へ。すでにあれば先頭に繰り上げる(重複させない)
     func remember(_ ch: String) {

@@ -108,6 +108,9 @@ class Store(context: Context) {
 
     fun favorites(): List<String> = read(FAVORITES)
 
+    /** 部品パレットの編集分（PartEdits.kt）。アプリの部分タブが書き、ここは読むだけ */
+    fun partEdits(): List<String> = read(PartEdits.KEY)
+
     /** 使った字を履歴の先頭へ。すでにあれば先頭に繰り上げる(重複させない) */
     fun remember(ch: String) {
         val list = read(HISTORY)

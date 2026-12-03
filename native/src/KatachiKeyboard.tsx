@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -17,6 +18,7 @@ import {
   type KanaLayout,
 } from "./engine";
 import { loadKanaLayout, loadStartupMenu } from "./prefs";
+import { addPart, groupParts, partsFromText, removePart, resetGroup } from "./core/data/part-edits";
 import { KEYBOARD_MENUS, type KeyboardMenu } from "./keyboardMenus";
 import { OperatorIcon } from "./OperatorIcon";
 import { CameraPad } from "./CameraPad";
@@ -58,6 +60,8 @@ export function KatachiKeyboard({
   engine,
   theme,
   favorites,
+  partEdits,
+  onPartEditsChange,
   onInsert,
   onCommit,
   maxHeight,
@@ -69,6 +73,9 @@ export function KatachiKeyboard({
   theme: Theme;
   /** ★に入れてきた字。部分タブの先頭「お気に入り」に並べる */
   favorites: string[];
+  /** 部品パレットを人ごとに編集した分（core/data/part-edits.ts。システムキーボードと共有） */
+  partEdits: string[];
+  onPartEditsChange: (edits: string[]) => void;
   onInsert: (s: string) => void;
   /** 字を出力欄へ入れる(手書き候補のタップ・読み候補の長押し) */
   onCommit: (ch: string) => void;
@@ -243,6 +250,8 @@ export function KatachiKeyboard({
               width={partW}
               theme={theme}
               favorites={favorites}
+              partEdits={partEdits}
+              onPartEditsChange={onPartEditsChange}
               onInsert={onInsert}
             />
           )}
@@ -265,24 +274,37 @@ function RadicalTab({
   width,
   theme,
   favorites,
+  partEdits,
+  onPartEditsChange,
   onInsert,
 }: {
   width: number;
   theme: Theme;
   /** ★に入れてきた字（アプリとシステムキーボードで同じ1つを見る） */
   favorites: string[];
+  partEdits: string[];
+  onPartEditsChange: (edits: string[]) => void;
   onInsert: (s: string) => void;
 }) {
   const [group, setGroup] = useState<string>("favorites");
+  // 編集中は部品をタップすると消え、欄に打った・貼った字を足せる（画数の欄ごと）
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
   const parts = useMemo(() => {
     if (group === "favorites") return favorites;
-    return [...(DIFFICULT_COMPONENTS.find(g => g.strokes === group)?.parts ?? "")];
-  }, [group, favorites]);
+    return groupParts(group, partEdits);
+  }, [group, favorites, partEdits]);
+  const editable = group !== "favorites";
 
   const chips = [
     { key: "favorites", label: "お気に入り" },
     ...DIFFICULT_COMPONENTS.map(g => ({ key: g.strokes, label: `${g.strokes}画` })),
   ];
+  const add = () => {
+    const next = partsFromText(draft).reduce((edits, p) => addPart(edits, group, p), partEdits);
+    if (next !== partEdits) onPartEditsChange(next);
+    setDraft("");
+  };
 
   return (
     <View>
@@ -295,7 +317,7 @@ function RadicalTab({
           <Pressable
             key={c.key}
             onPressIn={() => haptic("toggle")}
-            onPress={() => setGroup(c.key)}
+            onPress={() => { setGroup(c.key); if (c.key === "favorites") setEditing(false); }}
             style={[
               styles.chip,
               {
@@ -315,42 +337,63 @@ function RadicalTab({
           </Pressable>
         ))}
       </ScrollView>
+      {editable && (
+        <View style={styles.editRow}>
+          {editing ? (
+            <>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                onSubmitEditing={add}
+                placeholder={`${group}画に足す字（貼り付け可）`}
+                placeholderTextColor={theme.faint}
+                accessibilityLabel={`${group}画に足す部品`}
+                style={[styles.editInput, { color: theme.text, borderColor: theme.border }]}
+              />
+              <EditButton theme={theme} label="追加" disabled={!partsFromText(draft).length} onPress={add} />
+              <EditButton theme={theme} label="既定に戻す" onPress={() => onPartEditsChange(resetGroup(partEdits, group))} />
+              <EditButton theme={theme} label="完了" accent onPress={() => { setEditing(false); setDraft(""); }} />
+            </>
+          ) : (
+            <>
+              <Text style={{ flex: 1, fontSize: 11, color: theme.faint }}>
+                部品は足したり消したりできます（キーボードにも反映）
+              </Text>
+              <EditButton theme={theme} label="編集" onPress={() => setEditing(true)} />
+            </>
+          )}
+        </View>
+      )}
       <PartGrid
         parts={parts}
         width={width}
         theme={theme}
-        onInsert={onInsert}
+        onInsert={editing && editable ? p => onPartEditsChange(removePart(partEdits, group, p)) : onInsert}
+        removing={editing && editable}
         empty={
           group === "favorites"
             ? "まだありません。字を選んで★を押すと入ります。"
-            : undefined
+            : "この画数の部品をすべて消しました。「既定に戻す」で戻せます。"
         }
       />
     </View>
   );
 }
 
-/**
- * 読みから字をさがす面。かなは**内蔵の12キーフリック**で打つ。
- *
- * 以前は端末のキーボードで打つ TextInput だったが、それだと
- * (1) 端末に日本語キーボードが無いと読みが打てない、
- * (2) OSキーボードが画面の下半分を奪って候補が見えなくなる、
- * (3) かたちコードの欄とフォーカスを取り合う——ので、システムキーボード
- * (FlickKanaView)と同じフリック面をアプリにも内蔵した。
- *
- * 引けた字は**タップでかたちコードに部品として足す**／**長押しで出力へ**
- * (システムキーボードの「タップで部品・長押しで送る欄」と同じ並び)。
- *
- * **該当する字は打ち切らない**。「こう」で4,634字あるような読みでも、
- * 60字で切ると「これで全部」なのか分からないので、全件数を出して
- * ページで送れるようにしてある。加えて**画数で絞り込める**——画数は
- * Unicode(Unihan)の値で10万字ぜんぶにあるので、拡張漢字にも効く。
- * 読みを打たずに**画数だけ選んでも引ける**(読みの分からない字でも画数は数えられる)。
- *
- * 「U+」を押すとかなの面が16進の面に替わり、**符号位置で引ける**(U+4E00 → 一。
- * 打ちかけの 2B81 なら U+2B810〜U+2B81F)。コード表や文献で番号だけ分かっている字用。
- */
+function EditButton({ theme, label, onPress, disabled, accent }: { theme: Theme; label: string; onPress: () => void; disabled?: boolean; accent?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPressIn={() => haptic("toggle")}
+      onPress={onPress}
+      style={[styles.editButton, { borderColor: accent ? theme.accent : theme.border, backgroundColor: accent ? theme.accentBg : theme.key, opacity: disabled ? 0.4 : 1 }]}
+    >
+      <Text style={{ fontSize: 12, color: accent ? theme.accent : theme.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function SearchTab({
   engine,
   theme,
@@ -743,12 +786,15 @@ function PartGrid({
   theme,
   onInsert,
   empty,
+  removing,
 }: {
   parts: string[];
   width: number;
   theme: Theme;
   onInsert: (s: string) => void;
   empty?: string;
+  /** 編集中。タップで消えることが分かるよう × を添える */
+  removing?: boolean;
 }) {
   if (!parts.length) {
     return (
@@ -764,17 +810,19 @@ function PartGrid({
           key={p}
           onPressIn={() => haptic("key")}
           onPress={() => onInsert(p)}
+          accessibilityLabel={removing ? `${p}を消す` : undefined}
           style={({ pressed }) => [
             styles.key,
             {
               width,
               height: 46,
               backgroundColor: pressed ? theme.accentBg : theme.key,
-              borderColor: theme.border,
+              borderColor: removing ? theme.accent : theme.border,
             },
           ]}
         >
           <Text style={{ fontFamily: fontFor(p), fontSize: 22, color: theme.text }}>{p}</Text>
+          {removing && <Text style={[styles.removeMark, { color: theme.accent }]}>×</Text>}
         </Pressable>
       ))}
     </View>
@@ -792,6 +840,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 8,
   },
   chipRow: { flexDirection: "row", alignItems: "center", gap: 5, paddingBottom: 6 },
+  editRow: { flexDirection: "row", alignItems: "center", gap: 4, paddingBottom: 6 },
+  editInput: { flex: 1, height: 32, borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, fontSize: 16 },
+  editButton: { height: 32, paddingHorizontal: 10, borderWidth: 1, borderRadius: 6, alignItems: "center", justifyContent: "center" },
+  removeMark: { position: "absolute", top: 1, right: 4, fontSize: 11 },
   strokeRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   strokeChip: {
     minWidth: 44,

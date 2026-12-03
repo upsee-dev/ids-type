@@ -20,6 +20,11 @@ fun main(args: Array<String>) {
     check(lexicon.page(0,1)[0].cursorBack == 1) { "() centers" }
     check(lexicon.page(22,1)[0].let { it.text == "〟" && it.cursorBack == 0 }) { "single 〟 does not move" }
     check(lexicon.page(lexicon.count-1,1)[0].cursorBack == 0) { "typed （ stays put" }
+    // core/data/part-edits.ts の groupParts と同じ結果（scripts/test-parts.mts と同じ例）
+    val edits = listOf("+3\t龍", "-3\t艹", "+3\t扌", "-3\t龍", "+1\t𠀋", "+3\t鬱", "+3\t龍", "+3\t龍鳳")
+    check(PartEdits.apply("3", listOf("艹", "扌", "廾"), edits) == listOf("扌", "廾", "龍", "鬱"))
+    check(PartEdits.apply("1", listOf("一"), edits) == listOf("一", "𠀋"))
+    check(PartEdits.apply("2", listOf("匚"), edits) == listOf("匚"))
     check(JapaneseLexicon.order(listOf("place","bad","place")).size == JapaneseLexicon.ids.size)
     check(JapaneseLexicon.languages(emptyList()).isEmpty())
     check(JapaneseLexicon.languages(listOf("unknown", "ko", "ko")) == listOf("ko"))

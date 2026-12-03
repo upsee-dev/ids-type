@@ -69,6 +69,7 @@ export function Settings({
   const [showHandwritingLicense, setShowHandwritingLicense] = useState(false);
   const [japaneseOrder, setJapaneseOrder] = useState(loadJapaneseOrder);
   const [showJapaneseLicense, setShowJapaneseLicense] = useState(false);
+  const [showComposerLicense, setShowComposerLicense] = useState(false);
   const [foreignReadings, setForeignReadings] = useState(loadForeignReadings);
   useEffect(() => { if (visible) { setJapaneseOrder(loadJapaneseOrder()); setForeignReadings(loadForeignReadings()); } }, [visible]);
   return (
@@ -117,6 +118,8 @@ export function Settings({
               <Note theme={t}>端末の設定から「日本語拡張フリック」を追加すると、他のアプリでも使えます。iOSで本アプリの設定を共有するにはフルアクセスを許可してください。許可しない場合もキーボード内で並べ替えできます。</Note>
               <Pressable accessibilityRole="button" onPress={() => setShowJapaneseLicense(v => !v)} style={{ paddingVertical: 12 }}><Text style={{ color: t.accent }}>日本語辞書・部首索引の出典とライセンス</Text></Pressable>
               {showJapaneseLicense && <Text selectable style={{ color: t.sub, fontSize: 11 }}>{require("../assets/japanese-license.json") as string}</Text>}
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showComposerLicense }} onPress={() => setShowComposerLicense(v => !v)} style={{ paddingVertical: 12 }}><Text style={{ color: t.accent }}>「字を作る」の字形データの出典とライセンス</Text></Pressable>
+              {showComposerLicense && <Text selectable style={{ color: t.sub, fontSize: 11 }}>{require("../assets/composer-license.json") as string}</Text>}
             </Section>
             <Section title="起動時のメニュー" theme={t}>
               <View style={s.wrap}>

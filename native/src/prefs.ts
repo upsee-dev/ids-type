@@ -29,6 +29,17 @@ import {
  * Android IME 側は Store、iOS の拡張は SharedStore が同じキーを読む。
  * キーボードには設定画面が無く、読むだけ。
  */
+import { PART_EDITS_KEY, normalizePartEdits } from "./core/data/part-edits";
+
+/** 部品パレットを人ごとに編集した分。システムキーボードも同じキーを読む（PartEdits.kt / .swift） */
+export function loadPartEdits(): string[] {
+  try { return normalizePartEdits(JSON.parse(getItem(PART_EDITS_KEY) ?? "null")); }
+  catch { return []; }
+}
+export function savePartEdits(edits: readonly string[]): void {
+  write(PART_EDITS_KEY, JSON.stringify(normalizePartEdits(edits)));
+}
+
 const ORDER_KEY = "katachi.order";
 const HEIGHT_KEY = "katachi.height";
 const KANA_KEY = "katachi.kana";

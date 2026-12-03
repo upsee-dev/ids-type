@@ -52,13 +52,18 @@ import { Settings } from "./src/Settings";
 import {
   loadKanaLayout,
   loadKeyHeight,
+  loadPartEdits,
   loadSortMode,
   loadStartupMenu,
   saveKanaLayout,
   saveKeyHeight,
+  savePartEdits,
   saveSortMode,
   saveStartupMenu,
 } from "./src/prefs";
+import { addPart, groupForStrokes, groupParts, removePart } from "./src/core/data/part-edits";
+import { composableIds } from "./src/core/ids/composable";
+import { ComposerHost, GlyphSheet, type ComposerHandle } from "./src/composer/Composer";
 import { type KeyboardMenu } from "./src/keyboardMenus";
 import { backspaceSelection, replaceSelection, type TextSelection } from "./src/textEditing";
 import { loadPro } from "./src/purchases";
@@ -194,6 +199,12 @@ function Screen() {
   // 使った字の履歴とお気に入り（端末内にだけ残る）
   const [history, setHistory] = useState<string[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
+  // 部品パレット（画数別）を人ごとに編集した分。共有領域に置き、システムキーボードも読む
+  const [partEdits, setPartEdits] = useState<string[]>(loadPartEdits);
+  const changePartEdits = (edits: string[]) => {
+    setPartEdits(edits);
+    savePartEdits(edits);
+  };
   const [shelf, setShelf] = useState<"none" | "history" | "favorites">("none");
   // 履歴とお気に入りはキーボード側とも共有している。キーボードで打った字が
   // アプリに戻ったとき出ていないと「消えた」と見えるので、前面に戻るたび読み直す
@@ -234,6 +245,11 @@ function Screen() {
 
   const [engine, setEngine] = useState<Engine | null>(null);
   const [query, setQuery] = useState("");
+  // 字を作る。WebView は初めて開いたときに付け、その後は残して部品を使い回す
+  const composer = useRef<ComposerHandle>(null);
+  const [composerOn, setComposerOn] = useState(false);
+  const [glyphIds, setGlyphIds] = useState<string | null>(null);
+  const composable = composableIds(query);
   const queryText = useRef("");
   const querySelection = useRef<TextSelection>({ start: 0, end: 0 });
   const pendingSelection = useRef<TextSelection | null>(null);
@@ -369,6 +385,8 @@ function Screen() {
   };
 
   const selMeta = selected && engine ? engine.meta(selected) : undefined;
+  const selGroup = selected && [...selected].length === 1 ? groupForStrokes(selMeta?.strokes) : null;
+  const selInPalette = !!selGroup && !!selected && groupParts(selGroup, partEdits).includes(selected);
   const selDecomp = useMemo(
     () => (selected && engine ? engine.decompose(selected, 3) : []),
     [selected, engine],
@@ -618,6 +636,22 @@ function Screen() {
                   (page + 1) * CAND_PAGE,
                 ).toLocaleString()}件目`}
             </Text>
+            {composable && (
+              // 組み終わった記述列なら、Unicode に無い組み合わせでも字形を描ける
+              <Pressable
+                onPressIn={() => haptic("toggle")}
+                onPress={() => {
+                  setComposerOn(true);
+                  setGlyphIds(composable);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="この組み合わせで字を作る"
+                style={[s.makeButton, { borderColor: t.accent, backgroundColor: t.accentBg }]}
+              >
+                <Ionicons name="color-wand-outline" size={13} color={t.accent} />
+                <Text style={{ color: t.accent, fontSize: 11, fontWeight: "600" }}>字を作る</Text>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -756,6 +790,29 @@ function Screen() {
               )}
             </ScrollView>
             <View style={{ alignItems: "center", gap: 8 }}>
+              {selGroup && (
+                // 選んだ字を、その総画数の欄の部品として足す／外す（13画以上は「13+」）
+                <Pressable
+                  onPressIn={() => haptic("toggle")}
+                  onPress={() =>
+                    changePartEdits(
+                      selInPalette
+                        ? removePart(partEdits, selGroup, selected)
+                        : addPart(partEdits, selGroup, selected),
+                    )
+                  }
+                  hitSlop={6}
+                  accessibilityLabel={
+                    selInPalette ? `部品の${selGroup}画から外す` : `部品の${selGroup}画に足す`
+                  }
+                >
+                  <Ionicons
+                    name={selInPalette ? "grid" : "grid-outline"}
+                    size={20}
+                    color={selInPalette ? t.accent : t.faint}
+                  />
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => toggleFav(selected)}
                 hitSlop={6}
@@ -893,6 +950,8 @@ function Screen() {
         engine={engine}
         theme={t}
         favorites={favorites}
+        partEdits={partEdits}
+        onPartEditsChange={changePartEdits}
         onInsert={insert}
         // 手書き候補のタップ・読み候補の長押しは、候補一覧のタップと同じ扱いで
         // 出力へためる(履歴にも残す)。詳細も開くので、書いた字の読みがすぐ分かる
@@ -915,6 +974,14 @@ function Screen() {
       />
       </KeyboardAvoidingView>
 
+      {composerOn && <ComposerHost ref={composer} />}
+      <GlyphSheet
+        visible={glyphIds !== null}
+        ids={glyphIds ?? ""}
+        theme={t}
+        composer={composer}
+        onClose={() => setGlyphIds(null)}
+      />
       <Settings
         visible={showSettings}
         onClose={() => setShowSettings(false)}
@@ -1064,6 +1131,15 @@ const s = StyleSheet.create({
     gap: 8,
     paddingRight: 12,
     paddingVertical: 2,
+  },
+  makeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   emptyState: { paddingHorizontal: 24, paddingVertical: 24, gap: 12 },
   exampleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
