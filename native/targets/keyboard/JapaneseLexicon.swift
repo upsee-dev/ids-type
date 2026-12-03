@@ -33,7 +33,13 @@ final class JapaneseLexicon {
         }
         return "かな"
     }
-    struct Candidate { let reading: String; let text: String; let mask: Int; let consumed: Int; let kind: Int; let language: String; let original: String }
+    /** 開きと閉じの組（「」など）。確定するとカーソルを間に置く。core/japanese.ts の BRACKET_PAIR_FLAG と同じ */
+    static let bracketPairFlag = 1 << 25
+    struct Candidate {
+        let reading: String; let text: String; let mask: Int; let consumed: Int; let kind: Int; let language: String; let original: String
+        /** 確定後にカーソルを戻す字数。かっこの組なら閉じの1字ぶん */
+        var cursorBack: Int { mask & JapaneseLexicon.bracketPairFlag != 0 && text.unicodeScalars.count == 2 ? 1 : 0 }
+    }
     private struct Hit { let row: Int; let kind: Int; let consumed: Int; let rank: Int; let cost: Int; let length: Int; let foreign: Int; let preferredKun: Int }
     private var blob = Data()
     private var offsets: [Int32] = []

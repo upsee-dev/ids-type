@@ -189,7 +189,10 @@ final class JapaneseKeyboardViewController: UIInputViewController, FlickKanaView
                         let item = items[i]
                         let b = self.button(item.text+"\n"+JapaneseLexicon.label(item.mask,priority)) { [weak self] in
                             guard let self, self.reading == q else { return }
-                            self.send(item.text); self.reading = String(q.dropFirst(item.consumed)); self.flick?.resetToggle(); self.refresh()
+                            self.send(item.text)
+                            // かっこの組は確定したあとカーソルを閉じの手前（間）へ戻す
+                            if item.cursorBack > 0 { self.ownEdit = true; self.textDocumentProxy.adjustTextPosition(byCharacterOffset: -item.cursorBack); self.ownEdit = false }
+                            self.reading = String(q.dropFirst(item.consumed)); self.flick?.resetToggle(); self.refresh()
                         }
                         let attr = NSMutableAttributedString(string:item.text,attributes:[.font:UIFont.systemFont(ofSize:17)])
                         var position = 0

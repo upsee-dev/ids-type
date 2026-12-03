@@ -18,11 +18,16 @@ class JapaneseLexicon(private val load: (String) -> ByteArray) {
         fun searchLanguages(values: List<String>, pinyin: Boolean) = languages(values).filter { (it == pinyinLanguage) == pinyin }
         fun languageLabel(id: String) = languageIDs.indexOf(id).let { if (it >= 0) languageShortLabels[it] else "" }
         const val orderKey = "katachi.japaneseOrder.v1"
+        /** 開きと閉じの組（「」など）。確定するとカーソルを間に置く。core/japanese.ts の BRACKET_PAIR_FLAG と同じ */
+        const val bracketPairFlag = 1 shl 25
         fun order(values: List<String>) = (values.filter { it in ids } + ids).distinct()
         fun label(mask: Int, order: List<String>): String = order.firstOrNull { mask and (1 shl ids.indexOf(it)) != 0 }?.let { labels[ids.indexOf(it)] } ?: "かな"
         fun shortLabel(mask: Int, order: List<String>): String = order.firstOrNull { mask and (1 shl ids.indexOf(it)) != 0 }?.let { shortLabels[ids.indexOf(it)] } ?: "かな"
     }
-    data class Candidate(val reading: String, val text: String, val mask: Int, val consumed: Int, val kind: Int, val language: String = "", val original: String = "")
+    data class Candidate(val reading: String, val text: String, val mask: Int, val consumed: Int, val kind: Int, val language: String = "", val original: String = "") {
+        /** 確定後にカーソルを戻す UTF-16 の長さ。かっこの組なら閉じの1字ぶん */
+        val cursorBack: Int get() = if (mask and bracketPairFlag != 0 && text.codePointCount(0, text.length) == 2) text.length - text.offsetByCodePoints(0, 1) else 0
+    }
     private data class Hit(val row: Int, val kind: Int, val consumed: Int, val rank: Int, val cost: Int, val length: Int, val foreign: Int, val preferredKun: Int)
     private var blob = byteArrayOf()
     private var offsets = intArrayOf(0)

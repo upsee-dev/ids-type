@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { JapaneseLexicon, japaneseReading, JAPANESE_CATEGORIES, DEFAULT_JAPANESE_ORDER, normalizeJapaneseOrder, moveCategory, normalizeForeignReadings, searchLanguages } from "../../core/japanese.ts";
+import { JapaneseLexicon, BRACKET_PAIR_FLAG, bracketCursorBack, japaneseReading, JAPANESE_CATEGORIES, DEFAULT_JAPANESE_ORDER, normalizeJapaneseOrder, moveCategory, normalizeForeignReadings, searchLanguages } from "../../core/japanese.ts";
 import { KUN_READING_FLAG, matchesLongKun, longKunRank } from "../../core/reading-priority.ts";
 import { taiwaneseToKana } from "../../scripts/taiwanese-kana.mts";
 import { radicalsByStrokes, radicalCharacters, residualStrokes, type RadicalIndex } from "../../core/radical-index.ts";
@@ -84,6 +84,25 @@ test("flick や-key sends parentheses left/right; tapping cycles や（ゆ）よ
     assert.match(readFileSync(new URL(file,import.meta.url),"utf8"),pattern,file);
   }
 });
+test("かっこ and the flick （ ） list every bracket in file order; pairs put the cursor between", () => {
+  const brackets = readFileSync(new URL("../../data-src/japanese/brackets.tsv",import.meta.url),"utf8").split("\n").filter(l=>l && !l.startsWith("#"));
+  assert.equal(brackets.length,99); assert.equal(new Set(brackets).size,99);
+  for (const q of ["（","）"]) {
+    const results = engine.search(q,DEFAULT_JAPANESE_ORDER);
+    assert.deepEqual(results.slice(0,brackets.length).map(c=>c.text),brackets,q);
+    assert.deepEqual(results.slice(brackets.length).map(c=>c.text),[q],"the typed bracket itself stays last");
+  }
+  const kakko = engine.search("かっこ",DEFAULT_JAPANESE_ORDER).filter(c=>c.mask & (1<<DEFAULT_JAPANESE_ORDER.indexOf("symbol")));
+  assert.deepEqual(kakko.slice(0,brackets.length).map(c=>c.text),brackets);
+  const pick = (q: string, text: string) => engine.search(q,DEFAULT_JAPANESE_ORDER).find(c=>c.text===text)!;
+  assert.equal(bracketCursorBack(pick("（","「」")),1);
+  assert.equal(bracketCursorBack(pick("かっこ","〝〟")),1,"Mozc pairs under かっこ also center");
+  assert.equal(bracketCursorBack(pick("かぎかっこ","『』")),1,"other readings of a pair center too");
+  assert.equal(bracketCursorBack(pick("（","〟")),0); assert.equal(bracketCursorBack(pick("（","⎪")),0);
+  assert.equal(bracketCursorBack(pick("かっこ","括弧")),0);
+  const rest = engine.search("（あ",DEFAULT_JAPANESE_ORDER).find(c=>c.text==="（）")!;
+  assert.deepEqual([rest.consumed,rest.kind],[1,2],"the rest of the reading survives a bracket pick");
+});
 test("rare names, places, kokuji, jukujikun and ketsuren remain searchable", () => {
   for (const [q,text,id] of [["たかなし","小鳥遊","name"],["わたぬき","四月一日","name"],["なかんだかり","仲村渠","place"],["つつじ","躑躅","jukujikun"],["ぴんぽん","乒乓","ketsuren"],["とうげ","峠","kokuji"],["ほし","★","symbol"]]) {
     const results = engine.search(q,first(id));
@@ -147,7 +166,7 @@ test("shared native shards match declared coverage; no malformed or unsorted row
       if (fields.length===4 && Array.from(text).length===1) singleCharacters.add(text);
       if (fields.length===6) { assert.ok(["ko","zh","vi","tw"].includes(language)); assert.ok(original); }
       assert.equal(reading.codePointAt(0)!.toString(16).padStart(4,"0"),key);
-      assert.match(reading,language==="zh" ? /^[a-z]+$/ : /^[ぁ-ゖー]+$/); assert.ok(text); assert.ok((+mask & ((1<<JAPANESE_CATEGORIES.length)-1))>0 && (+mask & ~(((1<<JAPANESE_CATEGORIES.length)-1) | KUN_READING_FLAG))===0); assert.ok(+cost>=0);
+      assert.match(reading,language==="zh" ? /^[a-z]+$/ : /^(?:[ぁ-ゖー]+|[（）])$/); assert.ok(text); assert.ok((+mask & ((1<<JAPANESE_CATEGORIES.length)-1))>0 && (+mask & ~(((1<<JAPANESE_CATEGORIES.length)-1) | KUN_READING_FLAG | BRACKET_PAIR_FLAG))===0); assert.ok(+cost>=0);
       assert.ok(previous<=reading); previous=reading; total++;
     }
   }
@@ -258,7 +277,7 @@ test("every word from the 難読語 list and every element (Taiwan and mainland 
 // The same fixture is consumed by the Swift and Kotlin executable tests below.
 if (process.env.JAPANESE_PARITY_FIXTURE) {
   const lines: string[] = [];
-  for (const [q,id,languages] of [["こころざす","name",""],["うけたまわる","name",""],["いきおい","name",""],["おもんぱかる","place",""],["こころざ","name",""],["こころざすよ","name",""],["うけたま","name",""],["いのちみ","common",""],["よもすが","common",""],["すいそ","common",""],["けいそ","common",""],["かんがえ","common",""],["ちゃるめら","common",""],["ココロザス","name",""],["たかなし","name",""],["わたぬき","name",""],["なかんだかり","place",""],["つつじ","jukujikun",""],["ぴんぽん","ketsuren",""],["よろよろ","ketsuren",""],["よろめく","ketsuren",""],["ほし","symbol",""],["し","common",""],["たかなしさん","name",""],["ゔゔゔゔ","common",""],["","common",""],
+  for (const [q,id,languages] of [["こころざす","name",""],["うけたまわる","name",""],["いきおい","name",""],["おもんぱかる","place",""],["こころざ","name",""],["こころざすよ","name",""],["うけたま","name",""],["いのちみ","common",""],["よもすが","common",""],["すいそ","common",""],["けいそ","common",""],["かんがえ","common",""],["ちゃるめら","common",""],["ココロザス","name",""],["たかなし","name",""],["わたぬき","name",""],["なかんだかり","place",""],["つつじ","jukujikun",""],["ぴんぽん","ketsuren",""],["よろよろ","ketsuren",""],["よろめく","ketsuren",""],["ほし","symbol",""],["し","common",""],["たかなしさん","name",""],["ゔゔゔゔ","common",""],["","common",""],["（","common",""],["）","symbol",""],["かっこ","common",""],["かっこ","symbol",""],["（あ","common",""],["かぎかっこ","symbol",""],
     ["かんか","kanji",""],["かんてんじう","kanji",""],["きんかいちじつ","kanji",""],["きんかいっちょう","kanji",""],["ぼうこひょうか","kanji",""],["ちみもうりょう","kanji",""],["がいしゅういっしょく","kanji",""],["けいがい","kanji",""],["そご","kanji",""],["こらえる","kanji",""],["むしる","kanji",""],
     ['あやめ','plant',''],['せきえい','mineral',''],['あざらし','animal',''],['つばめ','bird',''],['とんぼ','insect',''],['さば','fish',''],['こんぶ','algae',''],['かわせみ','bird',''],
     ...["ko","zh","vi","tw"].flatMap(language=>[["みょん","common",language],["しゅえ","common",language],["ぐおい","common",language],["りほ","common",language]]),

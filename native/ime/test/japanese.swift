@@ -18,6 +18,10 @@ import Foundation
             }
             checks += 1
         }
+        lexicon.search("（",order:["common"],languages:[])
+        precondition(lexicon.page(offset:0,limit:1)[0].cursorBack == 1, "() centers")
+        precondition(lexicon.page(offset:22,limit:1)[0].text == "〟" && lexicon.page(offset:22,limit:1)[0].cursorBack == 0, "single 〟 does not move")
+        precondition(lexicon.page(offset:lexicon.count-1,limit:1)[0].cursorBack == 0, "typed （ stays put")
         precondition(JapaneseLexicon.order(["place","bad","place"]).count == JapaneseLexicon.ids.count)
         precondition(JapaneseLexicon.languages([]).isEmpty)
         precondition(JapaneseLexicon.languages(["unknown", "ko", "ko"]) == ["ko"])

@@ -29,6 +29,8 @@ CATEGORIES = [
 ]
 BITS = {key: 1 << i for i, (key, _) in enumerate(CATEGORIES)}
 KUN_READING_FLAG = 1 << 24  # attribute, never a user-visible category
+BRACKET_PAIR_FLAG = 1 << 25  # attribute: an opening+closing pair; committing it puts the cursor between
+BRACKET_READINGS = ['かっこ', '（', '）']  # （ ） are the left/right flicks of the や key
 
 def hira(s):
     s = unicodedata.normalize('NFC', s)
@@ -201,6 +203,18 @@ def build_words():
             add(reading, ch, 'kanji', 6000)
             element_pairs += 1
 
+    # かっこ（data-src/japanese/brackets.tsv）。読み「かっこ」とフリックの（ ）で、ファイルの順に出す。
+    # （ ）はかなではないので add() の読みの検査を通さずに直接入れる。
+    brackets = [line for line in (SRC/'brackets.tsv').read_text().splitlines() if line and not line.startswith('#')]
+    assert len(brackets) == len(set(brackets)), 'duplicate bracket'
+    for i, text in enumerate(brackets):
+        assert 1 <= len(text) <= 2 and all(ord(c) < 0x10000 for c in text), text
+        for reading in BRACKET_READINGS:
+            mask, oldcost = rows.get((reading, text), (0, 100000))
+            rows[(reading, text)] = (mask | BITS['symbol'], min(oldcost, 5000 + i))
+    bracket_pairs = {text for text in brackets if len(text) == 2}
+    bracket_pairs |= {text for (r, text), (mask, _) in rows.items() if r == 'かっこ' and mask & BITS['symbol'] and len(text) == 2}
+
     # The official first-grade scope uses JIS level 1/2 as a guide, not as an
     # exact grade list. Audit character availability without inventing grade labels.
     jis = jis_kanji()
@@ -233,6 +247,7 @@ def build_words():
     counts = collections.Counter()
     for (r, word), (mask, cost) in sorted(rows.items()):
         if (r, word) in kun_pairs: mask |= KUN_READING_FLAG
+        if word in bracket_pairs: mask |= BRACKET_PAIR_FLAG
         shards[f'{ord(r[0]):04x}'].append(f'{r}\t{word}\t{mask}\t{cost}\n')
         for k, bit in BITS.items():
             if mask & bit: counts[k] += 1
@@ -246,7 +261,7 @@ def build_words():
     for key, lines in shards.items():
         text = ''.join(sorted(lines))
         (ASSETS/f'japanese-{key}.tsv').write_text(text)
-    info = dict(entries=len(rows), foreignEntries=len(foreign), categories=counts, jmdictPairs=jmdict_count, jmdictLexicalPairs=len(lexical_pairs), jmdictNewPairs=lexical_added, fourKanjiSpellingPairs=len(four_kanji_pairs), fullKunCharacterPairsAdded=bare_kun_added, jmnedictPairs=names_count, manualReadings=accepted_pairs, pendingManualReadings=pending_pairs, nandokuPairs=nandoku_pairs, elementPairs=element_pairs, shards=len(shards))
+    info = dict(entries=len(rows), foreignEntries=len(foreign), categories=counts, jmdictPairs=jmdict_count, jmdictLexicalPairs=len(lexical_pairs), jmdictNewPairs=lexical_added, fourKanjiSpellingPairs=len(four_kanji_pairs), fullKunCharacterPairsAdded=bare_kun_added, jmnedictPairs=names_count, manualReadings=accepted_pairs, pendingManualReadings=pending_pairs, nandokuPairs=nandoku_pairs, elementPairs=element_pairs, brackets=len(brackets), shards=len(shards))
     (SRC/'coverage.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n')
     print(info)
     license_text = '日本語拡張フリック辞書\n\nMozc dictionary / Google, IPAdic (NAIST), Okinawa dictionary\nhttps://github.com/google/mozc\n\n' + (SRC/'MOZC-LICENSE.txt').read_text() + '\n\n' + (SRC/'MOZC-DICTIONARY-README.txt').read_text() + '\n\nJMdict / JMnedict / KANJIDIC2: Copyright Jim Breen and the Electronic Dictionary Research and Development Group.\n熟語・四字熟語を含む語彙、熟字訓・義訓、人名・地名および単漢字の読みを抽出・分類しました。これらの派生辞書は CC BY-SA 4.0。\nhttps://www.edrdg.org/edrdg/licence.html\nhttps://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project\nhttps://creativecommons.org/licenses/by-sa/4.0/\n\n部首索引: Unicode Unihan (Unicode License v3)\nhttps://www.unicode.org/reports/tr38/\nhttps://www.unicode.org/license.txt\n'

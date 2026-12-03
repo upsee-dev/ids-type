@@ -209,7 +209,10 @@ class JapaneseImeService : InputMethodService(), FlickKanaView.Host {
                         if (item == null) button("") {}.apply { visibility = View.INVISIBLE }
                         else button(item.text+"\n"+(if (item.language.isNotEmpty()) "${JapaneseLexicon.languageLabel(item.language)} ${item.original}" else if (item.kind == 2) "先頭${item.consumed}字" else JapaneseLexicon.shortLabel(item.mask,priority))) {
                             if (reading == q) {
-                                val ic = currentInputConnection; ic?.beginBatchEdit(); ic?.commitText(item.text,1)
+                                val ic = currentInputConnection; ic?.beginBatchEdit()
+                                // かっこの組は開きを確定してから閉じをカーソルの後ろに置き、間にカーソルを残す（残りの読みも間に入る）
+                                val back = item.cursorBack
+                                if (back > 0) { ic?.commitText(item.text.dropLast(back),1); ic?.commitText(item.text.takeLast(back),0) } else ic?.commitText(item.text,1)
                                 reading = q.drop(item.consumed)
                                 if (reading.isNotEmpty()) ic?.setComposingText(reading,1)
                                 ic?.endBatchEdit(); flick?.resetToggle(); refresh()

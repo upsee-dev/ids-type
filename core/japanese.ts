@@ -56,6 +56,13 @@ export function moveCategory(order: readonly JapaneseCategory[], id: JapaneseCat
 export function japaneseReading(text: string): string {
   return normalizedReading(text);
 }
+/** Attribute bit (never a category) on an opening+closing pair such as 「」: committing it puts the cursor between. */
+export const BRACKET_PAIR_FLAG = 1 << 25;
+/** 確定した後にカーソルを戻す UTF-16 の長さ。かっこの組なら閉じの1字ぶん、それ以外は 0 */
+export function bracketCursorBack(c: { text: string; mask: number }): number {
+  const chars = [...c.text];
+  return c.mask & BRACKET_PAIR_FLAG && chars.length === 2 ? chars[1].length : 0;
+}
 export type JapaneseCandidate = { reading: string; text: string; mask: number; cost: number; consumed: number; kind: number; language: string; original: string };
 export function categoryLabel(mask: number, order: readonly JapaneseCategory[]): string {
   for (const id of order) {

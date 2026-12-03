@@ -1,9 +1,9 @@
 {
-  "entries": 1771272,
+  "entries": 1771554,
   "foreignEntries": 77706,
   "categories": {
     "common": 803249,
-    "symbol": 4858,
+    "symbol": 5140,
     "kanji": 368976,
     "name": 530624,
     "place": 240234,
@@ -28,5 +28,6 @@
   "pendingManualReadings": 2,
   "nandokuPairs": 491,
   "elementPairs": 214,
-  "shards": 109
+  "brackets": 99,
+  "shards": 111
 }

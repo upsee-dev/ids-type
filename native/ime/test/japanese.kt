@@ -16,6 +16,10 @@ fun main(args: Array<String>) {
         }
         checks++
     }
+    lexicon.search("（",listOf("common"))
+    check(lexicon.page(0,1)[0].cursorBack == 1) { "() centers" }
+    check(lexicon.page(22,1)[0].let { it.text == "〟" && it.cursorBack == 0 }) { "single 〟 does not move" }
+    check(lexicon.page(lexicon.count-1,1)[0].cursorBack == 0) { "typed （ stays put" }
     check(JapaneseLexicon.order(listOf("place","bad","place")).size == JapaneseLexicon.ids.size)
     check(JapaneseLexicon.languages(emptyList()).isEmpty())
     check(JapaneseLexicon.languages(listOf("unknown", "ko", "ko")) == listOf("ko"))
