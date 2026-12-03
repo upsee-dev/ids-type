@@ -68,6 +68,7 @@ targets/japanese/Romaji.swift
 targets/japanese/FlickKanaView.swift
 targets/japanese/ExtFonts.swift
 targets/japanese/SharedStore.swift
+targets/japanese/PartEdits.swift
 targets/japanese/JapaneseLexicon.swift
 targets/japanese/UnicodeRadicalIndex.swift
 targets/japanese/RadicalIndexView.swift

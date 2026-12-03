@@ -137,7 +137,7 @@ const withImeAssetsIos = (config) =>
       fs.mkdirSync(japanese, { recursive: true });
       // Keep a single editable source for shared native code. The second extension compiles
       // only the kana/lexicon/index pieces; no IDS dictionary or handwriting engine is loaded.
-      for (const name of ["Kana", "Romaji", "FlickKanaView", "ExtFonts", "SharedStore", "JapaneseLexicon", "UnicodeRadicalIndex", "RadicalIndexView"]) {
+      for (const name of ["Kana", "Romaji", "FlickKanaView", "ExtFonts", "SharedStore", "PartEdits", "JapaneseLexicon", "UnicodeRadicalIndex", "RadicalIndexView"]) {
         fs.copyFileSync(path.join(target, `${name}.swift`), path.join(japanese, `${name}.swift`));
       }
       for (const f of fs.readdirSync(dictDir)) {
